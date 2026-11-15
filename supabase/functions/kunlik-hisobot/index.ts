@@ -1,5 +1,6 @@
 // MILLIY MOYKA — Telegram'ga kunlik hisobot (pg_cron har kuni chaqiradi)
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { buildExcel } from './excel_gen.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const fmt = (n: number) => Math.round(+n || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
@@ -36,12 +37,12 @@ Deno.serve(async (req) => {
     if (body.amal === 'poll') {
       if (!yangi.length) return new Response(JSON.stringify({ ok: true, yangi: 0 }), { headers: { 'content-type': 'application/json' } });
       for (const c of yangi) await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chat_id: c, text: "✅ Siz MILLIY MOYKA kunlik hisobotiga ulandingiz. Hisobot har kuni soat 22:00 da keladi. Hozirgi holat:" }) });
+        body: JSON.stringify({ chat_id: c, text: "✅ Siz MILLIY MOYKA kunlik hisobotiga ulandingiz. Hisobot har kuni ertalab soat 09:00 da kechagi kun uchun keladi (Excel bilan). Kechagi kun:" }) });
       body.chat_ids = yangi;
     }
     const now = new Date(Date.now() + 5 * 3600e3), day: string = body.sana || now.toISOString().slice(0, 10), k = day.slice(0, 7);
 
-    const [tu, ra, yet, qo, ex, soz] = await Promise.all([all('tushum'), all('rasxod'), all('yetkazuvchilar'), all('qarz_olingan'), all('exson_berildi'), all('sozlamalar')]);
+    const [tu, ra, yet, qo, ex, soz, sh, shq] = await Promise.all([all('tushum'), all('rasxod'), all('yetkazuvchilar'), all('qarz_olingan'), all('exson_berildi'), all('sozlamalar'), all('sheriklar'), all('sherik_qarz')]);
     const foiz = +((soz.find((z: any) => z.kalit === 'exson_foiz') || {}).qiymat ?? 5) || 5;
     const sum = (a: any[]) => a.reduce((s, r) => s + +r.summa, 0);
     const tD = tu.filter((r) => r.sana === day), rD = ra.filter((r) => r.sana === day);
@@ -78,6 +79,19 @@ Deno.serve(async (req) => {
         body: JSON.stringify({ chat_id: chat, text: L.join('\n'), parse_mode: 'HTML', disable_web_page_preview: true }) });
       const j = await r.json(); res.push({ chat, ok: j.ok, err: j.ok ? undefined : j.description });
     }
+    // Excel fayl (dasturdagi "⬇ Excel" bilan bir xil)
+    try {
+      const sorted = (a: any[], k: string) => [...a].sort((x, y) => String(x[k] ?? '').localeCompare(String(y[k] ?? '')));
+      const D = { tushum: sorted(tu, 'sana'), rasxod: sorted(ra, 'sana'), yet: sorted(yet, 'kim'), qarzOl: sorted(qo, 'sana'), exson: ex, foiz,
+        sher: [...sh].sort((a, b) => (+a.tartib || 0) - (+b.tartib || 0)), shq: sorted(shq, 'sana') };
+      const x = buildExcel(D, day);
+      for (const chat of chats) {
+        const fd = new FormData(); fd.append('chat_id', chat); fd.append('caption', `📎 MILLIY MOYKA · ${dmy(day)} · Excel hisobot`);
+        fd.append('document', new Blob([x.buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), x.name);
+        const j = await (await fetch(`https://api.telegram.org/bot${token}/sendDocument`, { method: 'POST', body: fd })).json();
+        const e = res.find((q) => q.chat === chat); if (e) e.excel = j.ok ? true : j.description;
+      }
+    } catch (e) { res.forEach((q) => (q.excel = 'xato: ' + String((e as Error).message || e))); }
     const ok = res.some((x) => x.ok);
     return new Response(JSON.stringify({ ok, res }), { status: ok ? 200 : 502, headers: { 'content-type': 'application/json' } });
   } catch (e) { return new Response(String((e as Error).message || e), { status: 500 }); }
