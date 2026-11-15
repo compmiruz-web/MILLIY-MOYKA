@@ -26,9 +26,19 @@ Deno.serve(async (req) => {
     const ids = new Set(String(C.chat_id || '').split(',').map((x) => x.trim()).filter((x) => x && x !== token.split(':')[0]));
     const up = await (await fetch(`https://api.telegram.org/bot${token}/getUpdates`)).json().catch(() => ({}));
     for (const u of up.result || []) { const ch = (u.message || u.my_chat_member)?.chat; if (ch && ch.type === 'private' && /^\/start/.test(u.message?.text || '')) ids.add(String(ch.id)); }
+    const old = new Set(String(C.chat_id || '').split(',').map((x) => x.trim()).filter(Boolean));
     const idStr = [...ids].join(',');
     if (idStr !== (C.chat_id || '')) await db.from('bot_sozlama').upsert({ kalit: 'chat_id', qiymat: idStr });
+    const last = (up.result || []).map((u: any) => u.update_id).pop();
+    if (last) await fetch(`https://api.telegram.org/bot${token}/getUpdates?offset=${last + 1}&timeout=0`);
     const body = await req.json().catch(() => ({}));
+    const yangi = [...ids].filter((x) => !old.has(x));
+    if (body.amal === 'poll') {
+      if (!yangi.length) return new Response(JSON.stringify({ ok: true, yangi: 0 }), { headers: { 'content-type': 'application/json' } });
+      for (const c of yangi) await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ chat_id: c, text: "✅ Siz MILLIY MOYKA kunlik hisobotiga ulandingiz. Hisobot har kuni soat 22:00 da keladi. Hozirgi holat:" }) });
+      body.chat_ids = yangi;
+    }
     const now = new Date(Date.now() + 5 * 3600e3), day: string = body.sana || now.toISOString().slice(0, 10), k = day.slice(0, 7);
 
     const [tu, ra, yet, qo, ex, soz] = await Promise.all([all('tushum'), all('rasxod'), all('yetkazuvchilar'), all('qarz_olingan'), all('exson_berildi'), all('sozlamalar')]);
@@ -60,7 +70,7 @@ Deno.serve(async (req) => {
     if (qN) L.push(`📦 Qarzlarimiz: ${[qU ? fmt(qU) + " so'm" : '', qD ? fmtU(qD) : ''].filter(Boolean).join(' + ')} (${qN} ta sotuvchi)`);
     L.push('', `🔗 https://compmiruz-web.github.io/MILLIY-MOYKA/`);
 
-    const chats = body.chat_id ? [String(body.chat_id)] : [...ids];
+    const chats = body.chat_ids ? body.chat_ids : body.chat_id ? [String(body.chat_id)] : [...ids];
     if (!chats.length) return new Response(JSON.stringify({ ok: false, sabab: "Hech kim botga /start bosmagan" }), { status: 409, headers: { 'content-type': 'application/json' } });
     const res: any[] = [];
     for (const chat of chats) {
