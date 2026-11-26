@@ -24,3 +24,6 @@ Bu loyiha faqat MILLIY-MOYKA (sammoyka) xisob-kitob dasturi uchun. COMPMIR va CO
 ## 2026-11-14
 - Excel hisobot COMPMIR uslubida (xlsx-js-style): XULOSA, har oy varaq (sana, kun, daromad, rasxod, qoldiq, sabab; oylik yakun, rasxod turlari), QARZLAR, har sherik varag'i; summalar to'liq so'mda, formulalar bilan
 - Telegram kunlik hisobot: edge funksiya "kunlik-hisobot" (verify_jwt o'chiq, x-cron-key bilan), sozlamalar jadvali bot_sozlama (chat_id, cron_key; RLS yopiq), bot tokeni — bot_sozlama.tg_token (yoki edge secret TG_TOKEN); bot: @Milliy_Moyka_boshqaruv_bot; botga /start bosgan har kim chat_id ro'yxatiga avtomatik qo'shiladi va 1 daqiqa ichida darhol hisobot oladi (cron kunlik-hisobot-start, har daqiqa); pg_cron "kunlik-hisobot" har kuni ertalab 09:00 Toshkent (04:00 UTC) — KECHAGI kun hisoboti matn + Excel fayl (dasturdagi ⬇ Excel bilan bir xil; excel_gen.js index.html dan scripts/build_xl.js bilan yasaladi — Excel kodi o'zgarsa qayta yasab deploy qilish kerak); qo'lda: select public.kunlik_hisobot_yubor('YYYY-MM-DD');
+
+## 2026-11-26
+- Excel (dasturdagi ⬇ Excel va Telegram 09:00 hisobot): formulali kataklar (QOLDIQ, OSTATKA, JAMI, EXSON) natijasi oldindan hisoblab yoziladi — telefon/Telegram ko'rinishida bo'sh chiqmaydi (xCalc). kunlik-hisobot v6 deploy qilindi
