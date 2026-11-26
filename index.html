@@ -394,7 +394,7 @@ input:focus,select:focus{border-color:var(--pri2);background:#fff;box-shadow:0 0
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script>
 /* ======== VERSIYA (har yangilanishda version.json bilan birga oshiriladi) ======== */
-const APP_V='2026.11.14-1';
+const APP_V='2026.11.26-1';
 
 const TURLAR=['OYLIK','XIMIYA','REMONT / EHTIYOT QISM','QARZ TOLOV','ARENDA','APARAT TOLOV','SVET','OBED','BOSHQA','BOLINMAGAN'];
 const TCOL={'OYLIK':'#dbeafe','XIMIYA':'#dcfce7','REMONT / EHTIYOT QISM':'#ffedd5','QARZ TOLOV':'#fee2e2','ARENDA':'#ede9fe','APARAT TOLOV':'#f3e8ff','SVET':'#fef9c3','OBED':'#f1f5f9','BOSHQA':'#e2e8f0','BOLINMAGAN':'#e5e7eb'};
@@ -996,6 +996,19 @@ function xSheet(title,sub,cols,rows){
   ws['!freeze']={xSplit:0,ySplit:3}; ws['!views']=[{state:'frozen',ySplit:3}];
   return ws;
 }
+// Formulalarning natijasini oldindan hisoblab yozish — telefon/Telegram ko'rinishida kataklar bo'sh chiqmasligi uchun
+function xCalc(ws){
+  const val=a=>{const c=ws[a];return c&&typeof c.v==='number'?c.v:0};
+  const rng=(a,b)=>{const A=XLSX.utils.decode_cell(a),B=XLSX.utils.decode_cell(b);let s=0;for(let r=A.r;r<=B.r;r++)for(let c=A.c;c<=B.c;c++)s+=val(XLSX.utils.encode_cell({r,c}));return s};
+  const fs=Object.keys(ws).filter(a=>a[0]!=='!'&&ws[a]&&ws[a].f);
+  for(let it=0;it<8;it++){let ch=false;
+    fs.forEach(a=>{const c=ws[a];
+      let e=c.f.replace(/SUM\(([A-Z]+\d+):([A-Z]+\d+)\)/g,(_,x,y)=>'('+rng(x,y)+')').replace(/MAX\(/g,'Math.max(').replace(/\b([A-Z]{1,2}\d+)\b/g,(_,x)=>'('+val(x)+')');
+      let v;try{v=Function('return ('+e+')')()}catch(_){return}
+      if(typeof v==='number'&&isFinite(v)&&c.v!==v){c.v=v;c.t='n';ch=true}});
+    if(!ch)break;}
+  return ws;
+}
 function exportXlsx(){
   const wb=XLSX.utils.book_new(), foiz=(D.foiz||5)/100, nom='MILLIY MOYKA';
   const ms=months().filter(m=>D.tushum.some(r=>ym(r.sana)===m)||D.rasxod.some(r=>ym(r.sana)===m)).sort();
@@ -1065,7 +1078,7 @@ function exportXlsx(){
   });
 
   const nmUsed=new Set();
-  sheets.forEach(([nm,ws])=>{let s=String(nm).replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31); while(nmUsed.has(s)) s=s.slice(0,28)+' '+nmUsed.size; nmUsed.add(s); XLSX.utils.book_append_sheet(wb,ws,s);});
+  sheets.forEach(([nm,ws])=>{xCalc(ws);let s=String(nm).replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31); while(nmUsed.has(s)) s=s.slice(0,28)+' '+nmUsed.size; nmUsed.add(s); XLSX.utils.book_append_sheet(wb,ws,s);});
   XLSX.writeFile(wb,`SAMMOYKA KUNLIK XISOB KITOB ${T.split('-').reverse().join('.')}.xlsx`);
 }
 
